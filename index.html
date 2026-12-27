@@ -65,7 +65,7 @@ button[aria-pressed=true], .main { background: #ffd34d; color: #111; }
   <button id="go" class="main">카메라 켜기</button>
 </div>
 <div id="msg" role="status"></div>
-<input id="file" type="file" accept="image/*" hidden>
+<input id="file" type="file" accept="image/*,application/pdf" hidden>
 
 <script>
 'use strict';
@@ -135,12 +135,17 @@ $('file').onchange = async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
+  const isPDF = file.type === 'application/pdf';
   const url = URL.createObjectURL(file), img = new Image();
   try {
     img.src = url;
     await img.decode();
-    setPhoto(img, img.naturalWidth, img.naturalHeight);
-  } catch { say('이 그림을 열지 못했습니다. 다른 그림을 골라 주세요.', 5000); }
+    setPhoto(img, img.naturalWidth, img.naturalHeight, isPDF);
+    if (isPDF) say('PDF는 첫 쪽만 나옵니다. 다른 쪽은 화면을 캡처해 사진으로 고르세요.', 7000);
+  } catch {
+    say(isPDF ? '이 PDF를 열지 못했습니다. Safari에서 열었는지 확인하거나, 화면을 캡처해 사진으로 고르세요.'
+      : '이 그림을 열지 못했습니다. 다른 그림을 골라 주세요.', 7000);
+  }
   finally { URL.revokeObjectURL(url); }
 };
 
@@ -150,8 +155,9 @@ function makeCanvas(w, h) {
   return c;
 }
 
-function setPhoto(src, w, h) {
-  const k = Math.min(1, MAX / Math.max(w, h));
+// PDF는 키워도 선이 또렷하므로 늘 MAX 크기로 그린다
+function setPhoto(src, w, h, isPDF) {
+  const k = isPDF ? MAX / Math.max(w, h) : Math.min(1, MAX / Math.max(w, h));
   photo = makeCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
   photo.getContext('2d').drawImage(src, 0, 0, photo.width, photo.height);
   outline = null;
